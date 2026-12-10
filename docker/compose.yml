@@ -3,7 +3,7 @@ services:
   influxdb:
     image: influxdb:3.11.2-core@sha256:954889ddc239d076f5a2accc480561cb511e3991f1955cfc1fb20d12d1321514
     platform: linux/arm64
-    user: "999:985"
+    user: "${BREWING_INFLUXDB_UID:-999}:${BREWING_INFLUXDB_GID:-985}"
     command:
       - influxdb3
       - serve
@@ -33,7 +33,7 @@ services:
       test: ["CMD", "/bin/sh", "/etc/brewing-healthcheck.sh"]
       interval: 30s
       timeout: 10s
-      start_period: 60s
+      start_period: "${BREWING_HEALTH_START_PERIOD:-60s}"
       retries: 3
     configs:
       - source: influx-healthcheck
@@ -49,7 +49,7 @@ services:
   grafana:
     image: grafana/grafana:13.2.0@sha256:31ba28d3d4320705286481b7bc1a8c6dd938f2f75170dec16d170c0bc3609798
     platform: linux/arm64
-    user: "103:106"
+    user: "${BREWING_GRAFANA_UID:-103}:${BREWING_GRAFANA_GID:-106}"
     restart: unless-stopped
     stop_grace_period: 30s
     depends_on:
@@ -90,7 +90,7 @@ services:
       test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:3000/api/health"]
       interval: 30s
       timeout: 10s
-      start_period: 60s
+      start_period: "${BREWING_HEALTH_START_PERIOD:-60s}"
       retries: 3
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

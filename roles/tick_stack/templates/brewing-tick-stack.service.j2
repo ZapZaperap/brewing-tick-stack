@@ -8,10 +8,10 @@ Wants=network-online.target
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory={{ stack_root }}
-ExecStartPre=/usr/bin/docker compose config --quiet
-ExecStart=/usr/bin/docker compose up -d --wait --wait-timeout 180
-ExecStop=/usr/bin/docker compose stop --timeout 60
-TimeoutStartSec=240
+ExecStartPre=/usr/bin/docker compose --env-file container-identities.env config --quiet
+ExecStart=/usr/bin/docker compose --env-file container-identities.env up -d --wait --wait-timeout {{ stack_compose_wait_timeout }}
+ExecStop=/usr/bin/docker compose --env-file container-identities.env stop --timeout 60
+TimeoutStartSec={{ stack_compose_wait_timeout | int + 60 }}
 TimeoutStopSec=150
 
 [Install]

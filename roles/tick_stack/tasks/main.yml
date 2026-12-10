@@ -41,6 +41,20 @@
     directory_mode: "0755"
   notify: Restart application stack
 
+- name: Install Compose runtime settings
+  ansible.builtin.copy:
+    content: |
+      BREWING_GRAFANA_UID={{ grafana_uid }}
+      BREWING_GRAFANA_GID={{ grafana_gid }}
+      BREWING_INFLUXDB_UID={{ influxdb_uid }}
+      BREWING_INFLUXDB_GID={{ influxdb_gid }}
+      BREWING_HEALTH_START_PERIOD={{ stack_health_start_period }}
+    dest: "{{ stack_root }}/container-identities.env"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart application stack
+
 - name: Install runtime environment privately
   ansible.builtin.copy:
     src: "{{ secret_dir }}/runtime.env"
@@ -55,8 +69,8 @@
   ansible.builtin.copy:
     src: "{{ secret_dir }}/grafana-secret-key"
     dest: "{{ stack_root }}/private/grafana-secret-key"
-    owner: "103"
-    group: "106"
+    owner: "{{ grafana_uid | string }}"
+    group: "{{ grafana_gid | string }}"
     mode: "0400"
   no_log: true
   notify: Restart application stack
@@ -65,15 +79,23 @@
   ansible.builtin.copy:
     src: "{{ secret_dir }}/influx-health-token"
     dest: "{{ stack_root }}/private/influx-health-token"
-    owner: "999"
-    group: "985"
+    owner: "{{ influxdb_uid | string }}"
+    group: "{{ influxdb_gid | string }}"
     mode: "0400"
   no_log: true
   notify: Restart application stack
 
 - name: Validate Compose without printing interpolated secrets
   ansible.builtin.command:
-    argv: [docker, compose, --project-directory, "{{ stack_root }}", config, --quiet]
+    argv:
+      - docker
+      - compose
+      - --project-directory
+      - "{{ stack_root }}"
+      - --env-file
+      - "{{ stack_root }}/container-identities.env"
+      - config
+      - --quiet
   changed_when: false
 
 - name: Install application boot integration

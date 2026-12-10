@@ -14,6 +14,12 @@ containerd_version: "2.3.5-1~debian.13~trixie"
 compose_version: "5.5.1-1~debian.13~trixie"
 stack_root: /srv/brewing-tick-stack
 secret_dir: "{{ playbook_dir }}/../secrets"
+grafana_uid: 103
+grafana_gid: 106
+influxdb_uid: 999
+influxdb_gid: 985
+stack_health_start_period: "60s"
+stack_compose_wait_timeout: 180
 grafana_domain: "192.168.178.29"
 grafana_root_url: "http://192.168.178.29/"
 debug_output_enabled: true
