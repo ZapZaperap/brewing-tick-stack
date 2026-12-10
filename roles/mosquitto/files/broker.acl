@@ -1,0 +1,18 @@
+user hydrom
+topic read #
+topic write sensors/hydrom/Hydrom_2d699e/#
+user telegraf
+topic read #
+user fridge-sensor
+topic read #
+topic write fridge-sensor/#
+user splug
+topic read #
+topic write splug1/online
+topic write splug1/events/rpc
+topic write splug1/status/#
+topic write fridge-controller/rpc
+user fridge-controller
+topic read #
+topic write fridge-controller/#
+topic write splug1/rpc

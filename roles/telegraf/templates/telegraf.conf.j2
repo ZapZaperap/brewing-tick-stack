@@ -1,0 +1,30 @@
+[[inputs.mqtt_consumer]]
+  servers = ["tcp://localhost:1883"]
+  topics = ["sensors/hydrom/#"]
+  username = "telegraf"
+  password = "${MQTT_PASSWORD}"
+  client_id = "telegraf-mqtt"
+  data_format = "value"
+  data_type = "float"
+  name_override = "fermentation"
+  taginclude = ["batch", "device", "metric"]
+  [inputs.mqtt_consumer.tags]
+    batch = {{ fermentation_batch | to_json }}
+  [[inputs.mqtt_consumer.topic_parsing]]
+    topic = "sensors/hydrom/+/+"
+    tags = "_/_/device/metric"
+
+{% if debug_output_enabled %}
+[[outputs.file]]
+  rotation_max_size = "10MB"
+  rotation_max_archives = 1
+  files = ["/tmp/telegraf-debug.out"]
+  data_format = "influx"
+{% endif %}
+
+[[outputs.influxdb_v3]]
+  database_tag = "influxdb_database"
+  exclude_database_tag = true
+  urls = ["http://127.0.0.1:8181"]
+  token = "${INFLUX_TOKEN}"
+  database = "telegraf"

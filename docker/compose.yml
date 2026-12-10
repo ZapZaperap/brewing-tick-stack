@@ -1,0 +1,106 @@
+name: brewing-tick-stack
+services:
+  influxdb:
+    image: influxdb:3.11.2-core@sha256:954889ddc239d076f5a2accc480561cb511e3991f1955cfc1fb20d12d1321514
+    platform: linux/arm64
+    user: "999:985"
+    command:
+      - influxdb3
+      - serve
+      - --node-id=primary-node
+      - --object-store=file
+      - --data-dir=/var/lib/influxdb3/data
+      - --plugin-dir=/var/lib/influxdb3/plugins
+      - --query-file-limit=2000
+    restart: unless-stopped
+    stop_grace_period: 60s
+    ports:
+      - "127.0.0.1:8181:8181"
+    volumes:
+      - type: bind
+        source: ./state/influxdb3/data
+        target: /var/lib/influxdb3/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./state/influxdb3/plugins
+        target: /var/lib/influxdb3/plugins
+        bind:
+          create_host_path: false
+    secrets:
+      - influx-health-token
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/etc/brewing-healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    configs:
+      - source: influx-healthcheck
+        target: /etc/brewing-healthcheck.sh
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  grafana:
+    image: grafana/grafana:13.2.0@sha256:31ba28d3d4320705286481b7bc1a8c6dd938f2f75170dec16d170c0bc3609798
+    platform: linux/arm64
+    user: "103:106"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      influxdb:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - path: ./runtime.env
+        format: raw
+    environment:
+      GF_SERVER_HTTP_ADDR: 0.0.0.0
+      GF_SERVER_HTTP_PORT: "3000"
+      GF_SECURITY_SECRET_KEY__FILE: /run/secrets/grafana-secret-key
+      GF_FEATURE_TOGGLES_ENABLE: newInfluxDSConfigPageDesign
+      GF_PLUGINS_PREINSTALL_SYNC: influxdb@13.1.10
+    volumes:
+      - type: bind
+        source: ./state/grafana
+        target: /var/lib/grafana
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./grafana/dashboards
+        target: /etc/grafana/dashboards
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets:
+      - grafana-secret-key
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+configs:
+  influx-healthcheck:
+    file: ./influxdb/healthcheck.sh
+secrets:
+  grafana-secret-key:
+    file: ./private/grafana-secret-key
+  influx-health-token:
+    file: ./private/influx-health-token

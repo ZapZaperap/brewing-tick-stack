@@ -1,0 +1,49 @@
+---
+- name: Install observed broker version
+  ansible.builtin.apt:
+    name: "mosquitto={{ mosquitto_version }}"
+    state: present
+
+- name: Install broker validation helper
+  ansible.builtin.copy:
+    src: validate-mosquitto.py
+    dest: /usr/local/sbin/validate-brewing-mosquitto
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Preserve broker credential hashes
+  ansible.builtin.copy:
+    src: "{{ secret_dir }}/mosquitto.passwd"
+    dest: /etc/mosquitto/passwd
+    owner: root
+    group: mosquitto
+    mode: "0640"
+    backup: false
+  no_log: true
+  notify: Restart Mosquitto
+
+- name: Install shared broker ACL
+  ansible.builtin.copy:
+    src: broker.acl
+    dest: /etc/mosquitto/fridge.acl
+    owner: root
+    group: mosquitto
+    mode: "0640"
+  notify: Restart Mosquitto
+
+- name: Install broker configuration after isolated validation
+  ansible.builtin.template:
+    src: mosquitto.conf.j2
+    dest: /etc/mosquitto/mosquitto.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/local/sbin/validate-brewing-mosquitto %s
+  notify: Restart Mosquitto
+
+- name: Enable broker
+  ansible.builtin.systemd_service:
+    name: mosquitto
+    enabled: true
+    state: started

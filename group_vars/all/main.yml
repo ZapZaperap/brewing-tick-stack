@@ -1,0 +1,21 @@
+---
+# Explicit operator gates. No playbook has been applied to the source Pi.
+deployment_approved: false
+migration_approved: false
+application_state_ready: false
+firewall_prepare_approved: false
+lan_subnet: "192.168.178.0/24"
+fermentation_batch: "null"
+telegraf_version: "1.39.3-1"
+mosquitto_version: "2.0.21-1"
+nginx_version: "1.26.3-3+deb13u7"
+docker_version: "5:29.8.0-1~debian.13~trixie"
+containerd_version: "2.3.5-1~debian.13~trixie"
+compose_version: "5.5.1-1~debian.13~trixie"
+stack_root: /srv/brewing-tick-stack
+secret_dir: "{{ playbook_dir }}/../secrets"
+grafana_domain: "192.168.178.29"
+grafana_root_url: "http://192.168.178.29/"
+debug_output_enabled: true
+# Preserve the existing shared fragment and database routing.
+fridge_enabled: true

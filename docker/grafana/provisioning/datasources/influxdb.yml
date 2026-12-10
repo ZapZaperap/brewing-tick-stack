@@ -1,0 +1,27 @@
+apiVersion: 1
+datasources:
+  - name: influxdb
+    uid: cfwn39p95v11cf
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8181
+    editable: false
+    jsonData:
+      version: SQL
+      dbName: telegraf
+      insecureGrpc: true
+    secureJsonData:
+      token: $GRAFANA_FERMENTATION_TOKEN
+  - name: fridge
+    uid: bg210znarnif4c
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8181
+    editable: false
+    jsonData:
+      version: SQL
+      dbName: fridge
+      insecureGrpc: true
+      product: InfluxDB Enterprise 3.x
+    secureJsonData:
+      token: $GRAFANA_FRIDGE_TOKEN

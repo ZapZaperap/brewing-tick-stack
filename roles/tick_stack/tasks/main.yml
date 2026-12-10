@@ -1,0 +1,93 @@
+---
+- name: Inspect restored application state before creating any directories
+  ansible.builtin.stat:
+    path: "{{ stack_root }}/{{ item }}"
+  loop:
+    - state/influxdb3/data/primary-node
+    - state/influxdb3/plugins
+    - state/grafana/grafana.db
+    - state-restored
+  register: tick_stack_restored_state
+
+- name: Require separately restored state and operator marker
+  ansible.builtin.assert:
+    that:
+      - tick_stack_restored_state.results | rejectattr('stat.exists') | list | length == 0
+    fail_msg: Restore application state into stack_root and verify it before creating state-restored.
+
+- name: Create application deployment directory
+  ansible.builtin.file:
+    path: "{{ stack_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create private deployment directory
+  ansible.builtin.file:
+    path: "{{ stack_root }}/private"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install Compose and provisioning definitions
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../docker/"
+    dest: "{{ stack_root }}/"
+    owner: root
+    group: root
+    mode: preserve
+    directory_mode: "0755"
+  notify: Restart application stack
+
+- name: Install runtime environment privately
+  ansible.builtin.copy:
+    src: "{{ secret_dir }}/runtime.env"
+    dest: "{{ stack_root }}/runtime.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart application stack
+
+- name: Preserve Grafana encryption key
+  ansible.builtin.copy:
+    src: "{{ secret_dir }}/grafana-secret-key"
+    dest: "{{ stack_root }}/private/grafana-secret-key"
+    owner: "103"
+    group: "106"
+    mode: "0400"
+  no_log: true
+  notify: Restart application stack
+
+- name: Install InfluxDB health token privately
+  ansible.builtin.copy:
+    src: "{{ secret_dir }}/influx-health-token"
+    dest: "{{ stack_root }}/private/influx-health-token"
+    owner: "999"
+    group: "985"
+    mode: "0400"
+  no_log: true
+  notify: Restart application stack
+
+- name: Validate Compose without printing interpolated secrets
+  ansible.builtin.command:
+    argv: [docker, compose, --project-directory, "{{ stack_root }}", config, --quiet]
+  changed_when: false
+
+- name: Install application boot integration
+  ansible.builtin.template:
+    src: brewing-tick-stack.service.j2
+    dest: /etc/systemd/system/brewing-tick-stack.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for applications
+
+- name: Enable application boot integration
+  ansible.builtin.systemd_service:
+    name: brewing-tick-stack
+    daemon_reload: true
+    enabled: true
+    state: started

@@ -1,0 +1,52 @@
+---
+- name: Install observed nginx version
+  ansible.builtin.apt:
+    name: "nginx={{ nginx_version }}"
+    state: present
+
+- name: Install isolated site validator
+  ansible.builtin.copy:
+    src: validate-nginx-site.py
+    dest: /usr/local/sbin/validate-brewing-nginx
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Preserve observed nginx global configuration
+  ansible.builtin.copy:
+    src: nginx.conf
+    dest: /etc/nginx/nginx.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nginx -t -c %s
+  notify: Validate and reload nginx
+
+- name: Install captured Grafana reverse proxy
+  ansible.builtin.copy:
+    src: grafana.conf
+    dest: /etc/nginx/sites-available/grafana
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/local/sbin/validate-brewing-nginx %s
+  notify: Validate and reload nginx
+
+- name: Remove distribution default site on reviewed deployment
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Validate and reload nginx
+
+- name: Enable Grafana proxy
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/grafana
+    src: /etc/nginx/sites-available/grafana
+    state: link
+  notify: Validate and reload nginx
+
+- name: Enable nginx
+  ansible.builtin.systemd_service:
+    name: nginx
+    enabled: true
+    state: started

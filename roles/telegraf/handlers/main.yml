@@ -1,0 +1,10 @@
+---
+- name: Reload systemd for Telegraf
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart Telegraf
+  listen: Reload systemd for Telegraf
+  ansible.builtin.systemd_service:
+    name: telegraf
+    state: restarted

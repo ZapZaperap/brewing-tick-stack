@@ -1,0 +1,14 @@
+---
+- name: Validate broker before restart
+  listen: Restart Mosquitto
+  ansible.builtin.command:
+    argv:
+      - /usr/local/sbin/validate-brewing-mosquitto
+      - /etc/mosquitto/mosquitto.conf
+  changed_when: false
+
+- name: Apply broker restart
+  listen: Restart Mosquitto
+  ansible.builtin.systemd_service:
+    name: mosquitto
+    state: restarted

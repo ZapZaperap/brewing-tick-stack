@@ -1,0 +1,58 @@
+---
+- name: Prepare firewall for a fresh Pi before exposing the native services
+  hosts: brewing
+  become: true
+  vars_files:
+    - ../group_vars/all/main.yml
+  pre_tasks:
+    - name: Require explicit fresh-host firewall authorization
+      ansible.builtin.assert:
+        that:
+          - firewall_prepare_approved | bool
+          - lan_subnet | length > 0
+        fail_msg: Review the SSH access path and LAN subnet before enabling this playbook.
+  tasks:
+    - name: Install UFW
+      ansible.builtin.apt:
+        name: ufw
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Read current firewall status
+      ansible.builtin.command: ufw status verbose
+      environment:
+        LC_ALL: C
+      register: firewall_status
+      changed_when: false
+
+    - name: Allow the observed trusted LAN before enabling the firewall
+      ansible.builtin.command:
+        argv: [ufw, allow, in, from, "{{ lan_subnet }}"]
+      environment:
+        LC_ALL: C
+      register: firewall_lan_rule
+      changed_when: "'Rule added' in firewall_lan_rule.stdout or 'Rules updated' in firewall_lan_rule.stdout"
+
+    - name: Preserve access over the Tailscale interface
+      ansible.builtin.command:
+        argv: [ufw, allow, in, "on", tailscale0]
+      environment:
+        LC_ALL: C
+      register: firewall_tailscale_rule
+      changed_when: "'Rule added' in firewall_tailscale_rule.stdout or 'Rules updated' in firewall_tailscale_rule.stdout"
+
+    - name: Set default incoming deny policy
+      ansible.builtin.command: ufw default deny incoming
+      changed_when: true
+      when: "'Default: deny (incoming)' not in firewall_status.stdout"
+
+    - name: Set default outgoing allow policy
+      ansible.builtin.command: ufw default allow outgoing
+      changed_when: true
+      when: "'allow (outgoing)' not in firewall_status.stdout"
+
+    - name: Enable prepared firewall
+      ansible.builtin.command: ufw --force enable
+      changed_when: true
+      when: "'Status: active' not in firewall_status.stdout"

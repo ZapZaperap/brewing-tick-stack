@@ -1,0 +1,102 @@
+---
+- name: Reproduce the brewing telemetry stack after reviewed cutover
+  hosts: brewing
+  become: true
+  vars_files:
+    - ../group_vars/all/main.yml
+  pre_tasks:
+    - name: Require explicit deployment and state restoration decisions
+      ansible.builtin.assert:
+        that:
+          - deployment_approved | bool
+          - application_state_ready | bool
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_major_version == '13'
+          - ansible_facts.architecture == 'aarch64'
+        fail_msg: Review docs/migration.md, restore staged state, and explicitly enable deployment.
+
+    - name: Inspect existing native data
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /var/lib/influxdb3/data
+        - /var/lib/grafana/grafana.db
+      register: native_state
+
+    - name: Require migration approval when native state exists
+      ansible.builtin.assert:
+        that:
+          - migration_approved | bool or not (native_state.results | selectattr('stat.exists') | list | length > 0)
+        fail_msg: Existing application state requires the reviewed migration procedure.
+
+    - name: Inspect current native services before any changes
+      ansible.builtin.service_facts:
+
+    - name: Verify host ingress protection before deploying listeners
+      ansible.builtin.command: ufw status
+      environment:
+        LC_ALL: C
+      changed_when: false
+      check_mode: false
+      register: deployment_firewall_status
+
+    - name: Require the existing or explicitly prepared firewall
+      ansible.builtin.assert:
+        that:
+          - "'Status: active' in deployment_firewall_status.stdout"
+        fail_msg: Review and prepare host firewall protection before deployment.
+
+    - name: Refuse simultaneous native and container application services
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services.get(item, {}).get('state', 'stopped') != 'running'
+        fail_msg: Complete the approved native-service cutover before running this playbook.
+      loop:
+        - influxdb3-core.service
+        - grafana-server.service
+
+    - name: Verify private controller inputs exist
+      ansible.builtin.stat:
+        path: "{{ secret_dir }}/{{ item }}"
+      delegate_to: localhost
+      become: false
+      loop:
+        - mqtt.json
+        - mosquitto.passwd
+        - telegraf-original.env
+        - fridge.env
+        - runtime.env
+        - grafana-secret-key
+        - influx-health-token
+      register: secret_inputs
+      no_log: true
+
+    - name: Require all private inputs
+      ansible.builtin.assert:
+        that:
+          - secret_inputs.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: Follow secrets/README.md before deployment.
+
+    - name: Load MQTT credentials privately
+      ansible.builtin.include_vars:
+        file: "{{ secret_dir }}/mqtt.json"
+      no_log: true
+
+    - name: Validate private controller input formats without exposing values
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/../scripts/validate-secrets.py"
+          - "{{ secret_dir }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+  roles:
+    - docker
+    - mosquitto
+    - tick_stack
+    - telegraf
+    - nginx

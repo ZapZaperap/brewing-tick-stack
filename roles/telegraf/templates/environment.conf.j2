@@ -1,0 +1,6 @@
+[Service]
+EnvironmentFile=/etc/telegraf/telegraf.env
+EnvironmentFile=/etc/telegraf/mqtt.env
+{% if fridge_enabled %}
+EnvironmentFile=/etc/telegraf/fridge.env
+{% endif %}

@@ -1,0 +1,10 @@
+---
+- name: Reload systemd for applications
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart application stack
+  listen: Reload systemd for applications
+  ansible.builtin.systemd_service:
+    name: brewing-tick-stack
+    state: restarted

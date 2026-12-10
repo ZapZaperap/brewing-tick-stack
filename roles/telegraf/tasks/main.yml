@@ -1,0 +1,111 @@
+---
+- name: Install captured InfluxData public signing key
+  ansible.builtin.copy:
+    src: influxdata-archive.gpg
+    dest: /usr/share/keyrings/influxdata-archive.gpg
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure the observed InfluxData repository
+  ansible.builtin.copy:
+    content: "deb [signed-by=/usr/share/keyrings/influxdata-archive.gpg] https://repos.influxdata.com/debian stable main\n"
+    dest: /etc/apt/sources.list.d/influxdata.list
+    owner: root
+    group: root
+    mode: "0644"
+  register: telegraf_repository
+
+- name: Install observed Telegraf version
+  ansible.builtin.apt:
+    name: "telegraf={{ telegraf_version }}"
+    state: present
+    allow_downgrade: false
+    update_cache: "{{ telegraf_repository.changed }}"
+
+- name: Create service configuration directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/telegraf/telegraf.d
+    - /etc/systemd/system/telegraf.service.d
+
+- name: Install structural configuration validator
+  ansible.builtin.copy:
+    src: validate-telegraf.py
+    dest: /usr/local/sbin/validate-brewing-telegraf
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Preserve existing InfluxDB environment
+  ansible.builtin.copy:
+    src: "{{ secret_dir }}/telegraf-original.env"
+    dest: /etc/telegraf/telegraf.env
+    owner: root
+    group: telegraf
+    mode: "0640"
+  no_log: true
+  notify: Restart Telegraf
+
+- name: Install private MQTT environment
+  ansible.builtin.template:
+    src: mqtt.env.j2
+    dest: /etc/telegraf/mqtt.env
+    owner: root
+    group: telegraf
+    mode: "0640"
+  no_log: true
+  notify: Restart Telegraf
+
+- name: Preserve private fridge environment
+  ansible.builtin.copy:
+    src: "{{ secret_dir }}/fridge.env"
+    dest: /etc/telegraf/fridge.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: fridge_enabled | bool
+  notify: Restart Telegraf
+
+- name: Preserve the shared fridge consumer fragment
+  ansible.builtin.copy:
+    src: fridge.conf
+    dest: /etc/telegraf/telegraf.d/fridge.conf
+    owner: root
+    group: telegraf
+    mode: "0640"
+    validate: /usr/local/sbin/validate-brewing-telegraf %s
+  when: fridge_enabled | bool
+  notify: Restart Telegraf
+
+- name: Render fermentation consumer and shared output
+  ansible.builtin.template:
+    src: telegraf.conf.j2
+    dest: /etc/telegraf/telegraf.conf
+    owner: root
+    group: telegraf
+    mode: "0640"
+    validate: /usr/local/sbin/validate-brewing-telegraf %s
+  notify: Restart Telegraf
+
+- name: Configure native service environment
+  ansible.builtin.template:
+    src: environment.conf.j2
+    dest: /etc/systemd/system/telegraf.service.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for Telegraf
+
+- name: Enable Telegraf
+  ansible.builtin.systemd_service:
+    name: telegraf
+    enabled: true
+    state: started
+    daemon_reload: true
