@@ -15,6 +15,25 @@
           - ansible_facts.architecture == 'aarch64'
         fail_msg: Review docs/migration.md, restore staged state, and explicitly enable deployment.
 
+    - name: Require explicit storage identity for a mount-based deployment
+      ansible.builtin.assert:
+        that:
+          - (stack_storage_mount | length > 0) == (stack_storage_uuid | length > 0)
+          - not stack_root.startswith('/mnt/') or stack_storage_mount | length > 0
+        fail_msg: Configure both stack_storage_mount and stack_storage_uuid for external state.
+
+    - name: Verify external storage before deployment changes
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/../scripts/storage_guard.py
+          --mount-point {{ stack_storage_mount | quote }}
+          --expected-uuid {{ stack_storage_uuid | quote }}
+          --path {{ stack_root | quote }}
+        executable: /usr/bin/python3
+      when: stack_storage_mount | length > 0
+      changed_when: false
+      check_mode: false
+
     - name: Inspect existing native data
       ansible.builtin.stat:
         path: "{{ item }}"

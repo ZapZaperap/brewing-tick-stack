@@ -15,6 +15,22 @@
       - tick_stack_restored_state.results | rejectattr('stat.exists') | list | length == 0
     fail_msg: Restore application state into stack_root and verify it before creating state-restored.
 
+- name: Install external storage validator
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/storage_guard.py"
+    dest: /usr/local/sbin/validate-brewing-storage
+    owner: root
+    group: root
+    mode: "0755"
+  when: stack_storage_mount | length > 0
+
+- name: Resolve external storage mount unit
+  ansible.builtin.command:
+    argv: [systemd-escape, --path, --suffix=mount, "{{ stack_storage_mount }}"]
+  register: tick_stack_storage_unit
+  changed_when: false
+  when: stack_storage_mount | length > 0
+
 - name: Create application deployment directory
   ansible.builtin.file:
     path: "{{ stack_root }}"
@@ -30,6 +46,15 @@
     owner: root
     group: root
     mode: "0700"
+
+- name: Install required storage identity file only after storage preflight
+  ansible.builtin.copy:
+    content: "{{ stack_storage_uuid | default('') or 'local-filesystem' }}\n"
+    dest: "{{ stack_root }}/storage-identity"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart application stack
 
 - name: Install Compose and provisioning definitions
   ansible.builtin.copy:

@@ -26,6 +26,12 @@ class ColdBackupTests(unittest.TestCase):
         initial = state.copy()
         commands = []
         tar_timeouts = []
+        storage_checks = []
+
+        def storage_check():
+            storage_checks.append(True)
+            if len(storage_checks) == 2:
+                raise RuntimeError('SSD disappeared after pause')
         with tempfile.TemporaryDirectory(prefix='brewing-backup-test-') as directory:
             root = Path(directory)
             fixture = root/'source'
@@ -72,7 +78,8 @@ class ColdBackupTests(unittest.TestCase):
             with patch.object(backup, 'run', fake_run), patch.object(backup, 'http_ready', return_value=True):
                 if failure:
                     with self.assertRaises(RuntimeError):
-                        backup.create_cold_archive(destination, [str(fixture)], initial, max_pause_seconds=max_pause_seconds)
+                        backup.create_cold_archive(destination, [str(fixture)], initial, max_pause_seconds=max_pause_seconds,
+                                                   storage_check=storage_check if failure == 'mount-lost' else None)
                 else:
                     metadata = backup.create_cold_archive(destination, [str(fixture)], initial, max_pause_seconds=max_pause_seconds)
                     self.assertTrue(metadata['cold_archive_verified'])
@@ -87,9 +94,10 @@ class ColdBackupTests(unittest.TestCase):
             watchdog_commands = [argv for argv in commands if argv[0] == 'systemd-run']
             self.assertEqual(len(watchdog_commands), 1)
             self.assertIn('--on-active='+str(max_pause_seconds+30)+'s', watchdog_commands[0])
-            self.assertEqual(len(tar_timeouts), 1)
-            self.assertGreater(tar_timeouts[0], max_pause_seconds-20)
-            self.assertLess(tar_timeouts[0], max_pause_seconds)
+            self.assertEqual(len(tar_timeouts), 0 if failure == 'mount-lost' else 1)
+            if tar_timeouts:
+                self.assertGreater(tar_timeouts[0], max_pause_seconds-20)
+                self.assertLess(tar_timeouts[0], max_pause_seconds)
             failed = json.loads((destination/'backup.json').read_text())
             if failure:
                 self.assertFalse(failed['cold_archive_verified'])
@@ -107,6 +115,9 @@ class ColdBackupTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     backup.create_cold_archive(Path('/unused'), [], {}, max_pause_seconds=value)
 
+    def test_mount_loss_after_pause_resumes_services_without_running_tar(self):
+        self.exercise('mount-lost')
+
     def test_archive_content_and_resume(self):
         self.exercise()
 
@@ -121,6 +132,42 @@ class ColdBackupTests(unittest.TestCase):
 
     def test_initially_inactive_service_is_not_started(self):
         self.exercise(inactive='grafana-server')
+
+
+    def test_external_destination_requires_storage_identity(self):
+        with self.assertRaises(RuntimeError):
+            backup.backup_destination(Path('/checkout'), Path('/mnt/ssd/backups'))
+
+    def test_missing_mount_fails_before_backup_parent_creation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory)/'not-created'
+            with patch.object(backup, 'validate_storage', side_effect=RuntimeError('SSD absent')):
+                with self.assertRaises(RuntimeError):
+                    backup.backup_destination(Path('/checkout'), parent, Path(directory), 'expected-uuid')
+            self.assertFalse(parent.exists())
+
+    def test_mount_lost_before_pause_performs_no_service_operations(self):
+        def disappeared():
+            raise RuntimeError('SSD disappeared')
+        with patch.object(backup, 'run', side_effect=AssertionError('Service operation forbidden')):
+            with self.assertRaisesRegex(RuntimeError, 'SSD disappeared'):
+                backup.create_cold_archive(Path('/unused'), [], {}, storage_check=disappeared)
+
+    def test_default_destination_and_symlink_refusal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            parent, check = backup.backup_destination(root)
+            self.assertEqual(parent, root/'backups-private')
+            self.assertIsNone(check)
+            (root/'backups-private').symlink_to(root, target_is_directory=True)
+            with self.assertRaises(RuntimeError):
+                backup.backup_destination(root)
+
+
+    def test_external_backup_cannot_enter_public_checkout(self):
+        with patch.object(backup, 'validate_storage', return_value=Path('/checkout/new-backups')):
+            with self.assertRaisesRegex(RuntimeError, 'outside the public checkout'):
+                backup.backup_destination(Path('/checkout'), Path('/checkout/new-backups'), '/mount', 'uuid')
 
 
 if __name__ == '__main__':

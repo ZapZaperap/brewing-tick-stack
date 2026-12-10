@@ -3,11 +3,18 @@ Description=Brewing InfluxDB and Grafana Compose stack
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
+{% if stack_storage_mount | length > 0 %}
+RequiresMountsFor={{ stack_storage_mount }}
+After={{ tick_stack_storage_unit.stdout }}
+{% endif %}
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory={{ stack_root }}
+{% if stack_storage_mount | length > 0 %}
+ExecStartPre=/usr/bin/python3 /usr/local/sbin/validate-brewing-storage --mount-point {{ stack_storage_mount }} --expected-uuid {{ stack_storage_uuid }} --path {{ stack_root }}
+{% endif %}
 ExecStartPre=/usr/bin/docker compose --env-file container-identities.env config --quiet
 ExecStart=/usr/bin/docker compose --env-file container-identities.env up -d --wait --wait-timeout {{ stack_compose_wait_timeout }}
 ExecStop=/usr/bin/docker compose --env-file container-identities.env stop --timeout 60

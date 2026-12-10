@@ -23,6 +23,8 @@ import urllib.error
 import urllib.request
 import uuid
 
+from storage_guard import validate_storage
+
 SERVICES = ['telegraf', 'grafana-server', 'influxdb3-core']
 RESUME_ORDER = ['influxdb3-core', 'grafana-server', 'telegraf']
 STATE_ROOTS = ['/var/lib/influxdb3', '/var/lib/grafana']
@@ -103,9 +105,11 @@ def resume(previous):
     return errors, current
 
 
-def create_cold_archive(destination, paths, previous, max_pause_seconds=MAX_PAUSE, metadata=None):
+def create_cold_archive(destination, paths, previous, max_pause_seconds=MAX_PAUSE, metadata=None, storage_check=None):
     if not 60 <= max_pause_seconds <= 1800:
         raise ValueError('Cold-copy limit must be between 60 and 1800 seconds')
+    if storage_check:
+        storage_check()
     metadata = {} if metadata is None else metadata
     metadata.update({'cold_archive_verified': False, 'max_pause_seconds': max_pause_seconds,
                      'watchdog_after_seconds': max_pause_seconds+30})
@@ -129,6 +133,8 @@ def create_cold_archive(destination, paths, previous, max_pause_seconds=MAX_PAUS
         remaining = max_pause_seconds - (time.monotonic()-started) - 10
         if remaining < 10:
             raise RuntimeError('Not enough maintenance time remains to copy state safely')
+        if storage_check:
+            storage_check()
         archive = destination / 'native-stack.tar'
         result = run(['tar', '--create', '--verify', '--numeric-owner', '--acls', '--xattrs',
                       '--file', str(archive), '--directory', '/'] + [value.lstrip('/') for value in paths],
@@ -165,17 +171,38 @@ def create_cold_archive(destination, paths, previous, max_pause_seconds=MAX_PAUS
     return metadata
 
 
+
+def backup_destination(root, requested=None, storage_mount=None, storage_uuid=None):
+    if requested is None:
+        if storage_mount or storage_uuid:
+            raise RuntimeError('Storage identity options require --backup-root')
+        parent = root/'backups-private'
+        if parent.is_symlink() or parent.resolve() != parent:
+            raise RuntimeError('Refusing symlink backup directory')
+        return parent, None
+    if not storage_mount or not storage_uuid:
+        raise RuntimeError('External backup root requires a mount point and filesystem UUID')
+    parent = validate_storage(storage_mount, storage_uuid, requested)
+    if parent == root or parent.is_relative_to(root):
+        raise RuntimeError('External backups must stay outside the public checkout')
+    return parent, lambda: validate_storage(storage_mount, storage_uuid, parent)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--create', action='store_true', help='Create backup, including the brief service pause')
     parser.add_argument('--max-pause-seconds', type=int, default=MAX_PAUSE,
                         help='Explicit maximum cold-copy window, 60–1800 seconds (default: 120); startup adds time')
+    parser.add_argument('--backup-root', type=Path, help='Private backup parent on an explicitly identified external filesystem')
+    parser.add_argument('--storage-mount', type=Path, help='Required external mount point, e.g. /mnt/ssd')
+    parser.add_argument('--storage-uuid', help='Expected external filesystem UUID')
     args = parser.parse_args()
     if not 60 <= args.max_pause_seconds <= 1800:
         parser.error('--max-pause-seconds must be between 60 and 1800')
     if not args.create or os.geteuid() != 0 or 'SUDO_UID' not in os.environ:
         raise SystemExit('Run sudo python3 scripts/backup-native.py --create after reviewing docs/backup-to-arch.md')
     root = Path(__file__).resolve().parents[1]
+    parent, storage_check = backup_destination(root, args.backup_root, args.storage_mount, args.storage_uuid)
     uid, gid = int(os.environ['SUDO_UID']), int(os.environ['SUDO_GID'])
     os.umask(0o077)
     previous = states()
@@ -190,9 +217,11 @@ def main():
     if not Path('/var/lib/grafana/grafana.db').is_file():
         raise RuntimeError('Expected native SQLite Grafana state was not found')
     amount = sum(int(checked(['du', '-sb', value]).split()[0]) for value in STATE_ROOTS)
-    if shutil.disk_usage(root).free < amount * 2 + 512 * 1024 * 1024:
+    capacity_path = args.storage_mount if storage_check else root
+    if shutil.disk_usage(capacity_path).free < amount * 2 + 512 * 1024 * 1024:
         raise RuntimeError('Not enough free space for backup and later restoration test')
-    parent = root / 'backups-private'
+    if storage_check:
+        storage_check()
     if parent.is_symlink():
         raise RuntimeError('Refusing symlink backup directory')
     parent.mkdir(mode=0o700, exist_ok=True)
@@ -206,7 +235,9 @@ def main():
     metadata = {'created_utc': stamp, 'hostname': checked(['hostname']).strip(),
                 'prior_services': previous, 'estimated_state_bytes': amount,
                 'mosquitto_paused': False, 'cold_archive_verified': False,
-                'backup_location': 'local Pi SD card; off-host transfer still required'}
+                'backup_location': str(parent)+'; off-host transfer still required',
+                'storage_mount': str(args.storage_mount) if storage_check else None,
+                'storage_uuid': args.storage_uuid if storage_check else None}
     units = {}
     extra = []
     for service in SERVICES + ['mosquitto', 'nginx']:
@@ -259,11 +290,13 @@ def main():
     file_list.write_bytes(b''.join(value.encode()+b'\0' for value in public))
     checked(['tar', '--create', '--file', str(destination/'project-source.tar'), '--directory', str(root),
              '--null', '--files-from', str(file_list)], timeout=120)
-    create_cold_archive(destination, paths, previous, max_pause_seconds=args.max_pause_seconds, metadata=metadata)
+    create_cold_archive(destination, paths, previous, max_pause_seconds=args.max_pause_seconds, metadata=metadata, storage_check=storage_check)
     metadata['packages_after'] = checked(['dpkg-query', '-W', '-f=${Package} ${Version}\n',
         'influxdb3-core', 'grafana', 'telegraf', 'mosquitto', 'nginx', 'docker-ce'])
     if metadata['packages_after'] != metadata['packages']:
         raise RuntimeError('Package versions changed during backup; investigate before using it')
+    if storage_check:
+        storage_check()
     with tarfile.open(destination/'native-stack.tar') as bundle:
         metadata['archive_members'] = sum(1 for _ in bundle)
     metadata['archive_bytes'] = (destination/'native-stack.tar').stat().st_size

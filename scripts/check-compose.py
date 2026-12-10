@@ -11,6 +11,7 @@ root = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='brewing-compose-check-') as directory:
     target = Path(directory) / 'stack'
     shutil.copytree(root / 'docker', target)
+    (target / 'storage-identity').write_text('synthetic-storage-identity\n')
     (target / 'private').mkdir()
     for name in ['grafana-secret-key', 'influx-health-token']:
         (target / 'private' / name).write_text('synthetic-test-value')
@@ -36,6 +37,9 @@ with tempfile.TemporaryDirectory(prefix='brewing-compose-check-') as directory:
             capture_output=True, text=True, env=compose_environment)
         services = json.loads(result.stdout)['services']
         for name, identity in identities.items():
+            guard = next(v for v in services[name]['volumes']
+                         if v['target'] == '/etc/brewing-storage-identity')
+            assert guard['read_only'] and not guard['bind']['create_host_path']
             assert services[name]['user'] == identity
             assert services[name]['healthcheck']['start_period'] == grace
 print('Compose configuration is valid; no containers started.')

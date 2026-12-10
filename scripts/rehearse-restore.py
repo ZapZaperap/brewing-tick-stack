@@ -24,6 +24,8 @@ import uuid
 
 import yaml
 
+from storage_guard import validate_storage
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -116,13 +118,21 @@ class Rehearsal:
         (self.workspace/'results.json').write_text(json.dumps(self.results, indent=2))
 
 
-def verify_backup(backup):
-    if backup.parent != ROOT/'backups-private' or not (backup/'VERIFIED').is_file():
-        raise RuntimeError('Expected a verified backup directory in this checkout')
+def verify_backup(backup, storage_mount=None, storage_uuid=None):
+    if storage_mount or storage_uuid:
+        if not storage_mount or not storage_uuid:
+            raise RuntimeError('External backup requires both mount and filesystem UUID')
+        validate_storage(storage_mount, storage_uuid, backup)
+    elif backup.parent != ROOT/'backups-private':
+        raise RuntimeError('Expected a checkout-local backup or explicit external storage identity')
+    if not (backup/'VERIFIED').is_file() or (backup/'VERIFIED').is_symlink():
+        raise RuntimeError('Expected regular verified backup marker')
     for line in (backup/'SHA256SUMS').read_text().splitlines():
         expected, filename = line.split('  ', 1)
         if Path(filename).name != filename:
             raise RuntimeError('Unsafe checksum filename')
+        if (backup/filename).is_symlink():
+            raise RuntimeError('Refusing symlink backup member')
         with (backup/filename).open('rb') as source:
             actual = hashlib.file_digest(source, 'sha256').hexdigest()
         if actual != expected:
@@ -132,10 +142,12 @@ def verify_backup(backup):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('backup', type=Path)
+    parser.add_argument('--storage-mount', type=Path, help='Explicit mount point for an external backup')
+    parser.add_argument('--storage-uuid', help='Expected external backup filesystem UUID')
     args = parser.parse_args()
     backup = args.backup.resolve()
     os.umask(0o077)
-    verify_backup(backup)
+    verify_backup(backup, args.storage_mount, args.storage_uuid)
     if shutil.disk_usage(ROOT).free < 3*1024**3:
         raise RuntimeError('At least 3 GiB free space required for a private restore copy')
     parent = ROOT/'restore-private'

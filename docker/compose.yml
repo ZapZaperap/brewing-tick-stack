@@ -18,6 +18,12 @@ services:
       - "127.0.0.1:8181:8181"
     volumes:
       - type: bind
+        source: ./storage-identity
+        target: /etc/brewing-storage-identity
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./state/influxdb3/data
         target: /var/lib/influxdb3/data
         bind:
@@ -67,6 +73,12 @@ services:
       GF_FEATURE_TOGGLES_ENABLE: newInfluxDSConfigPageDesign
       GF_PLUGINS_PREINSTALL_SYNC: influxdb@13.1.10
     volumes:
+      - type: bind
+        source: ./storage-identity
+        target: /etc/brewing-storage-identity
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./state/grafana
         target: /var/lib/grafana
