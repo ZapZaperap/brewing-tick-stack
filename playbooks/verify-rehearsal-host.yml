@@ -1,0 +1,35 @@
+---
+- name: Verify the disposable ARM64 rehearsal target without deployment
+  hosts: brewing
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Refuse the production inventory or a nonlocal forwarded target
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'brewing_vm'
+          - ansible_host == '127.0.0.1'
+          - ansible_port | int == rehearsal_ssh_port | int
+          - rehearsal_vm_marker | default('') | length > 0
+        fail_msg: Use the generated VM inventory and rehearsal-vars.json, never the production inventory.
+
+    - name: Gather guest facts
+      ansible.builtin.setup:
+
+    - name: Verify Debian ARM64 userspace
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_major_version == '13'
+          - ansible_facts.architecture == 'aarch64'
+
+    - name: Read the cloud-init guest identity marker
+      ansible.builtin.slurp:
+        src: /etc/brewing-iac-rehearsal
+      register: rehearsal_guest_marker
+
+    - name: Match the guest to this disposable VM configuration
+      ansible.builtin.assert:
+        that:
+          - rehearsal_guest_marker.content | b64decode | trim == rehearsal_vm_marker
+        success_msg: Disposable Debian 13 ARM64 guest verified; no deployment was performed.
