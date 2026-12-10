@@ -1,0 +1,12 @@
+secrets/*
+!secrets/README.md
+!secrets/runtime.env.example
+inspection-private/
+recovery-private/
+.env
+*.retry
+__pycache__/
+.ansible/
+.cache/
+backups-private/
+restore-private/
