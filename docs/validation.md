@@ -71,6 +71,48 @@ Arch host rehearsal (operator handoff, reviewed December 10):
   was not performed; the HTTPS manifest SHA512 check passed.
 - Production credential scope and nginx update policy remain separate decisions.
 
+SSD preparation source validation (December 10):
+
+- Eight storage/restore fixtures passed: exact/missing/wrong mount identity,
+  fallback directories, symlink/outside paths, no creation by preflight, local/SSD
+  boot-unit rendering and explicit external-backup checksum verification.
+- Thirteen native-backup fixtures passed, including external destination
+  identity/boundary checks and mount loss before/during fake service pauses.
+  The tests use fake services; no live cold backup was run.
+- Ansible syntax and production-profile lint passed. Both local and SSD systemd
+  unit renders passed systemd-analyze verify. Public Python sources parsed.
+- Compose config with synthetic inputs passed, including required read-only
+  storage-identity file binds with create_host_path:false. Containers were not
+  started by this config check.
+- Read-only storage_guard.py validation accepted the real Pi SSD mount UUID and
+  proposed destination without creating paths. Offline secret checks passed.
+- The targeted missing-SSD Docker/reboot integration subsequently passed on
+  the disposable VM, as reported in the operator handoff below.
+- Earlier artifact transfer and approved SD cleanup completed after fresh content
+  and metadata comparisons; SD free space increased to 9.66 GiB. Live database
+  placement, Docker daemon storage and production service settings are unchanged.
+
+Arch SSD integration acceptance (operator handoff, reviewed December 10):
+
+- Tested the allowlisted current public working tree, including uncommitted
+  storage changes. No source patch was required; no production changes occurred.
+- Debian 13.8 ARM64 guest with a dedicated loop-backed ext4 test filesystem.
+  All eight storage/restore and thirteen native-backup fixtures passed on Arch.
+- SSD-backed deployment and full idempotence run passed:
+  `ok=60 changed=0 unreachable=0 failed=0`; no service/container restarts.
+- Normal reboot mounted the filesystem before application startup. Both containers
+  became healthy. Existing readings persisted; new fermentation/fridge readings
+  passed InfluxDB, both Grafana datasource queries and both dashboards.
+- Wrong UUID failed preflight before target creation. An unavailable backing image
+  blocked systemd startup. Docker rejected a missing identity bind on manual
+  start and on the isolated probe's daemon restart after reboot. Inspection
+  before remounting found no fallback application state on guest root storage.
+- Restoring the image recovered the stack, preserved both earlier reading pairs
+  and permitted fresh ingestion. Clean shutdown completed with QEMU exit 0.
+- These are operator-reported guest results, not a physical Pi deployment or
+  physical USB power/SSD reliability test. A fresh production-native SSD backup,
+  off-host verification and approved cutover remain pending.
+
 Limitations and pending checks:
 
 - The disposable Debian ARM64 host rehearsal passed; physical Pi cutover and

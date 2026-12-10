@@ -82,6 +82,19 @@ durable across restart. The role is ordered after application startup for a
 fresh deployment. No host firewall rules, Tailscale settings, Docker daemon
 settings or unrelated Docker workloads are changed by these roles.
 
+## State on an external SSD
+
+See [SSD preparation](ssd-storage.md) and production-ssd-vars.example.yml.
+Configure stack_root, stack_storage_mount and stack_storage_uuid together using
+extra-vars. The exact mount/UUID is checked before deployment changes and on unit
+startup. Both containers require a storage-identity file bind with host-path
+creation disabled, in addition to the existing state binds. Do not create shadow
+state/identity paths on the SD card or start Compose against an unmounted SSD.
+The targeted disposable-VM test passed SSD-backed deployment, idempotence,
+reboot ordering, wrong/missing mounts and Docker's missing-identity-bind refusal;
+see validation.md. Physical SSD/USB reliability and production cutover remain
+separate checks.
+
 ## Start a new fermentation batch
 
 1. Choose a stable identifier and set `fermentation_batch` in

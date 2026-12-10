@@ -52,6 +52,41 @@ for SSH transfer. This is still on the Pi until copied to Arch. Allow roughly
 and base64-encoded contents of referenced __FILE inputs. Base64 is not encryption;
 these values must be restored with the Grafana database when applicable.
 
+## Explicit SSD destination (prepared; maintenance approval still required)
+
+The default backup parent remains checkout-local. For the agreed SSD layout,
+use the following only in an explicitly approved cold-backup window:
+
+```sh
+sudo python3 scripts/backup-native.py --create --max-pause-seconds 600 \
+  --backup-root /mnt/ssd/brewing-tick-stack-backups \
+  --storage-mount /mnt/ssd \
+  --storage-uuid 325b958e-06c4-4d4b-8cc7-7982b90fd67f
+```
+
+The external parent must be beneath that exact mounted filesystem, outside the
+public checkout, and have no symlink ancestors. UUID validation precedes parent
+creation and service operations, and is repeated before pausing and before tar.
+A lost mount detected after the pause follows the existing service-resume path.
+Capacity checks use the external filesystem. Metadata records the actual parent,
+mount and UUID; archives remain private and off-host transfer is still required.
+No symlinks replace the existing private backup paths. The script prints the
+correct Arch pull command for the resulting external directory.
+
+External restore rehearsal also requires explicit storage identity:
+
+```sh
+python3 scripts/rehearse-restore.py /mnt/ssd/brewing-tick-stack-backups/BACKUP_ID \
+  --storage-mount /mnt/ssd \
+  --storage-uuid 325b958e-06c4-4d4b-8cc7-7982b90fd67f
+```
+
+Replace BACKUP_ID with a verified directory. The helper still checks VERIFIED,
+SHA256SUMS and regular checksum members before extraction. It creates private
+writable rehearsal copies under the checkout, not inside the backup. It starts
+isolated test containers; it is not a health-only production command. Check space
+on both the SSD and SD card, and keep production services untouched.
+
 ## On Arch, in a separate local terminal
 
 Replace `BACKUP_ID` below with the timestamp printed by the Pi script. Run these

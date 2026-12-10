@@ -42,7 +42,7 @@ limit of 2000. These are preserved rather than replaced with prompt examples.
 
 For a reusable host-level test environment, follow the [disposable ARM64 VM setup on Arch](docs/arch-vm.md). The helper prepares files; it does not start or deploy a VM automatically.
 
-The [restore and MQTT ingestion rehearsal](docs/restore-rehearsal.md) passed against the November 18 backup. The disposable Debian 13.8 ARM64 VM also passed deployment, idempotence, reboot and ingestion checks; see [validation](docs/validation.md). Production migration approval remains pending.
+The [restore and MQTT ingestion rehearsal](docs/restore-rehearsal.md) passed against the November 18 backup. The disposable Debian 13.8 ARM64 VM also passed deployment, idempotence, reboot and ingestion checks; see [validation](docs/validation.md). Production migration approval remains pending. The subsequent [SSD rehearsal](docs/ssd-storage.md) also passed missing-mount protection, Docker restart refusal and recovery.
 
 [Back up to Arch](docs/backup-to-arch.md) describes the guarded native backup and SSH pull procedure.
 
