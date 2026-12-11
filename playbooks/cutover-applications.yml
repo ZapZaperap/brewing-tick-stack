@@ -1,0 +1,24 @@
+---
+- name: Deploy only the restored application containers during an approved cutover
+  hosts: brewing
+  become: true
+  vars_files:
+    - ../group_vars/all/main.yml
+  pre_tasks:
+    - name: Validate deployment prerequisites
+      ansible.builtin.import_tasks: tasks/deployment-preflight.yml
+
+    - name: Require existing Docker for application-only cutover
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services.get('docker.service', {}).get('state', 'stopped') == 'running'
+        fail_msg: Docker must already be running; this playbook never installs or restarts it.
+
+    - name: Require collector stopped during the application handover
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services.get('telegraf.service', {}).get('state', 'missing') == 'stopped'
+        fail_msg: Stop the native collector in the approved window before handing over applications.
+
+  roles:
+    - tick_stack
