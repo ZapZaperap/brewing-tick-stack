@@ -82,3 +82,28 @@ exercise its package installation or verify a real systemd reboot/idempotency.
 Those need a disposable Raspberry Pi or matching ARM64 Debian 13 VM. LAN,
 Tailscale, nginx reachability and final production ownership must also be checked
 in the reviewed host/cutover procedure. Deployment gates remain false.
+
+## Fresh December 11 checkpoint
+
+The operator completed backup 20261211T131936055031Z on the SSD and confirmed
+all eight off-host checksums. Local review matched them as well. A first isolated
+restore attempt found an unexported native red_ale dashboard and stopped before
+container startup. Review also preserved the native tilt-value filter and extra
+read-only MQTT account in prepared project inputs.
+
+After reconciling all three dashboard exports, the fresh restore passed. Before
+and after restart, direct SQL and both Grafana datasource queries agreed on 433
+historical fermentation rows and 2880 fridge sample rows. All three dashboard
+specifications matched, saved encrypted credentials worked, and a staging-only
+probe survived restart. The exact backup was never modified. No production data
+mounts or ports were used; test containers/networks were removed. Original native
+services stayed active. Temporary admin password/URL edits were confined to the
+private test copy. See validation.md and cutover-runbook.md for acceptance scope.
+
+The two December 11 review workspaces were copied and content/metadata verified
+under `/mnt/ssd/brewing-tick-stack-artifacts/20261211-fresh-backup-review/restore-private/`.
+The successful workspace is `20261211T131936055031Z-4691004760`; its results.json
+records passed=true, both count samples, three dashboards and a persistent probe.
+Only these self-created temporary SD copies were removed after archival; the
+original checkpoint, live databases and historical artifact archives were not
+modified. SD free space returned to about 9.6 GiB.

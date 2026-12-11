@@ -113,6 +113,35 @@ Arch SSD integration acceptance (operator handoff, reviewed December 10):
   physical USB power/SSD reliability test. A fresh production-native SSD backup,
   off-host verification and approved cutover remain pending.
 
+Fresh native checkpoint and cutover preparation (December 11):
+
+- Backup 20261211T131936055031Z completed on SSD; cold archive verified and all
+  three paused services resumed active. Pause/resume: 54.4 seconds. The operator
+  confirmed all eight checksums on Arch; local re-verification also passed.
+- Fresh SQLite integrity was ok. Captured collector credentials, fridge input,
+  native Grafana key/root URL and datasource ciphertext still match. Source
+  owners remain InfluxDB 999:985 and Grafana 103:106. Plugin remains 13.1.10;
+  both processing-engine trigger counts are zero.
+- Drift review preserved new read-only MQTT account fridge-monitor, the native
+  0 < value < 25 tilt query filter and third dashboard adtls6d/red_ale. The first
+  restore attempt stopped at the missing export before starting test containers;
+  all three reviewed exports are now required by offline validation/smoke checks.
+- Fresh isolated restore then passed: 433 fermentation and 2880 fridge sample
+  rows matched before/after restart, both encrypted datasource credentials worked,
+  all three full dashboard definitions matched, and a staging-only probe persisted.
+  No production mounts/ports/writes were used; containers/network were removed.
+- Application-only cutover entry point passed syntax/lint. Shared preflight
+  tasks were compared as parsed YAML to the previous site.yml and are identical;
+  full-site role order is unchanged. The new entry point selects only tick_stack
+  and adds existing-Docker/stopped-collector requirements. It has not been applied
+  to production and does not add a new application runtime configuration.
+- Five fixtures passed for fixed-window acceptance, loss/empty-sample refusal,
+  timestamp validation and fractional-second windows. Native read-only acceptance
+  queries succeeded. The exact proposed procedure is in cutover-runbook.md.
+- Operator confirmed no remote direct InfluxDB clients. All seven private inputs
+  validate, with existing fermentation credential explicitly reused for health;
+  no tokens were minted/rotated. Production cutover and its window remain pending.
+
 Limitations and pending checks:
 
 - The disposable Debian ARM64 host rehearsal passed; physical Pi cutover and

@@ -44,7 +44,8 @@ gates; checking syntax requires no host changes.
 ANSIBLE_LOCAL_TEMP=/tmp/brewing-ansible-local /tmp/brewing-iac-venv/bin/ansible-playbook --syntax-check playbooks/site.yml
 ```
 
-After the migration review, approved cutover, and successful restoration:
+For a fresh host or separately reviewed full-role adoption, after the migration
+review, approved cutover and successful restoration:
 
 ```sh
 /tmp/brewing-iac-venv/bin/ansible-playbook playbooks/site.yml --ask-become-pass \
@@ -81,6 +82,13 @@ Telegraf retries output writes but its default memory buffer is finite and not
 durable across restart. The role is ordered after application startup for a
 fresh deployment. No host firewall rules, Tailscale settings, Docker daemon
 settings or unrelated Docker workloads are changed by these roles.
+
+For the first switch on the existing native Pi, use
+[cutover-runbook.md](cutover-runbook.md) and cutover-applications.yml instead.
+That entry point shares all existing deployment guards and selects only the
+rehearsed application role; it does not rewrite shared native configurations
+or install/restart packages. It additionally requires Docker running and
+Telegraf stopped during the approved handover.
 
 ## State on an external SSD
 

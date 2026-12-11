@@ -1,8 +1,9 @@
 # Production cutover preparation
 
-Status: preparation only. No production service/configuration/state changes or
-cold backup are authorized by this record. Do not run deployment commands until
-the remaining gates and maintenance window have been reviewed.
+Status: prepared for cutover review, not deployment authorization. The native
+backup was separately approved and completed; production migration has not run.
+Use [the application-only runbook](cutover-runbook.md) for the proposed window.
+It leaves native broker/collector/proxy configuration and packages unchanged.
 
 ## Read-only findings, December 10, 2026
 
@@ -69,10 +70,11 @@ source patch was required. Physical USB/SSD reliability remains unverified.
 2. The current established InfluxDB connection observed by ss was loopback-only.
    Readable local project/service references pointed to native configuration;
    protected files could not all be inspected. A point-in-time socket snapshot
-   does not exclude periodic, remote or future clients. Operator confirmation of
-   any direct port-8181 client outside the Pi remains required before cutover.
-   The browser's Grafana access is not a direct InfluxDB client. Inspect current
-   plugins/triggers and dependencies privately from the fresh backup as well.
+   does not exclude periodic or future clients. The operator subsequently
+   confirmed InfluxDB is directly accessed only by apps on the Pi, clearing the
+   remote-client question. Both database processing-engine trigger counts are
+   zero. The fresh backup contains no custom plugin files outside the generated
+   native virtual environment, which remains in backups/original state.
 
 3. All seven controller credential inputs are now present with private modes and
    pass validation. Existing Grafana query tokens passed recent-data queries;
@@ -92,67 +94,43 @@ source patch was required. Physical USB/SSD reliability remains unverified.
    other update mechanisms or a current security assessment; review security
    updates as a separate task, not an indefinite version freeze.
 
-5. Next maintenance action requires explicit approval for a NEW cold native SSD
-   backup, leaving Mosquitto running. The reviewed command is:
+5. Fresh checkpoint 20261211T131936055031Z completed with cold archive verified,
+   all three native services resumed active, and pause/resume 54.4 seconds.
+   All eight checksums passed locally and after the Arch transfer. The subsequent
+   isolated restore verified 433 historical fermentation rows, 2880 fridge sample
+   rows, both saved datasource credentials, all three current dashboard definitions
+   and restart persistence. The staging probe survived restart. Production was
+   not modified; test containers/networks were removed.
 
-   ```sh
-   sudo python3 scripts/backup-native.py --create --max-pause-seconds 600 \
-     --backup-root /mnt/ssd/brewing-tick-stack-backups \
-     --storage-mount /mnt/ssd \
-     --storage-uuid 325b958e-06c4-4d4b-8cc7-7982b90fd67f
-   ```
+6. Fresh-backup drift review found and preserved the additional read-only
+   fridge-monitor account, the working tilt query filter 0 < value < 25, and
+   additional dashboard adtls6d (red_ale). Private broker hashes now match the
+   fresh backup; existing hashes were not regenerated. Encryption key, encrypted
+   datasource credentials, collector environments/fridge fragment and nginx
+   configuration match. Native Grafana root URL/domain and the active 30s recording-rule timeout
+   are preserved in prepared runtime inputs.
+   The extra ispindel-funnel nginx site is left untouched.
 
-   Run from the project directory only after approval. Telegraf, native Grafana
-   and native InfluxDB are paused, up to 600 seconds for cold-copy/verification
-   plus service startup. November 18 took about 160 seconds total, which is an
-   observation, not a promise for the next run. Telemetry can be missed; this
-   does not migrate state. Pull the newly reported backup ID to Arch and check
-   every SHA256SUMS entry. Backups remain private/encrypted at rest. The previous
-   backup and VM fixtures do not substitute for this fresh native backup.
+7. Exact application images were already cached; no existing target-project
+   containers were found. Native/shared services were all active and enabled.
+   Final window approval remains required. Do not use the full fresh-host role
+   set for the first switch; the application-only entry point reuses identical
+   shared guards and the rehearsed tick_stack role, and requires Telegraf stopped.
 
-## Proposed cutover sequence for later approval
+## Final proposed procedure
 
-- Record actual service states, package versions, current Git revision and the
-  complete set of native configuration files that the roles will replace/create.
-  Match those files and service drop-ins to the verified backup; explicitly list
-  newly introduced paths that rollback would need to remove. Render/compare
-  shared broker, collector and proxy changes before adoption.
-- Validate private inputs, restored-state compatibility, client compatibility,
-  firewall protection, disk budget and rollback resources. Keep all Git defaults
-  false; approval flags belong in a private cutover-specific extra-vars file.
-- Stop Telegraf, native Grafana and native InfluxDB during the approved window;
-  leave the broker running. Verify no remaining application writer. Capture the
-  final consistent backup and copy current native state to separate staged paths
-  under /mnt/ssd/brewing-tick-stack/state. A preparation backup taken earlier does
-  not cover writes since it was created.
-- Preserve originals, numeric owners and restrictive modes. Validate the staged
-  data, matching Grafana key, tokens and container plugin runtime before creating
-  state-restored. Never share writable directories between native and container
-  applications. Recheck free space after staging.
-- Run the reviewed site.yml with explicit deployment/state/migration approvals.
-  Validate Compose health, historical records, naturally arriving telemetry,
-  both datasource queries/dashboards and actual LAN/Tailscale clients. Do not
-  publish synthetic control messages to production fridge/Shelly topics.
-- Define the acceptance timeout and failure criteria before starting. Confirm
-  restart/boot behavior in a separately approved reboot window if needed; a
-  VM rehearsal does not authorize rebooting this shared Pi.
+[cutover-runbook.md](cutover-runbook.md) contains exact command phases, a fresh
+fixed-window data baseline, an additional final cold checkpoint while writers
+remain stopped, verified SSD staging, application-only deployment and acceptance.
+Native data stays at its original SD paths. Reserve a 15-minute window; take
+rollback if readiness/acceptance fails without an immediate fix. No reboot,
+package upgrades or changes to shared native configs are included.
 
-## Rollback sequence to finalize before approval
+The runbook also provides concrete rollback: stop collector and replacement
+containers, disable the Compose boot unit, verify no replacement writers remain,
+restore native app enablement and start the untouched native databases before
+the collector. Docker can be stopped by project label even if the SSD's unit
+working directory is missing. Post-cutover writes are not synchronized back
+automatically; preserve both copies for any reconciliation.
 
-Stop the collector first, then the replacement application stack. Confirm both
-replacement containers are stopped before starting native applications. Never
-run native processes against container-modified state or restore an archive over
-running applications.
-
-Use the retained original native database directories and exact native versions.
-Restore only reviewed native configuration/drop-in changes from the final
-verified backup, remove only explicitly recorded newly introduced configuration
-paths, reload systemd if necessary, and disable the replacement boot unit so it
-cannot compete after reboot. Restore each service to its recorded prior state,
-starting native InfluxDB/Grafana before the collector when previously active.
-Verify authenticated health, queries and ingestion.
-
-Post-cutover records exist in the container copy and are not automatically copied
-back to the retained native database. Preserve both copies and reconcile those
-writes separately. The exact restoration/removal commands cannot be finalized
-until the configuration diff and final backup manifest have been reviewed.
+This review is not approval to execute those operational phases.

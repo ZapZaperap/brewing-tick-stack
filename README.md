@@ -44,6 +44,12 @@ For a reusable host-level test environment, follow the [disposable ARM64 VM setu
 
 The [restore and MQTT ingestion rehearsal](docs/restore-rehearsal.md) passed against the November 18 backup. The disposable Debian 13.8 ARM64 VM also passed deployment, idempotence, reboot and ingestion checks; see [validation](docs/validation.md). Production migration approval remains pending. The subsequent [SSD rehearsal](docs/ssd-storage.md) also passed missing-mount protection, Docker restart refusal and recovery.
 
+The December 11 native checkpoint is verified on SSD and Arch; its isolated
+restore passed with both datasources and all three current dashboards, including
+red_ale. The proposed first production switch is documented in the
+[application-only cutover runbook](docs/cutover-runbook.md). It requires separate
+window approval and leaves shared native configurations unchanged.
+
 [Back up to Arch](docs/backup-to-arch.md) describes the guarded native backup and SSH pull procedure.
 
 1. Complete [source capture](secrets/README.md), keeping private files out of Git.

@@ -1,5 +1,11 @@
 # Migration gates
 
+For the first native-to-container handover, use the reviewed
+[application-only cutover runbook](cutover-runbook.md). Its entry point shares
+all deployment guards and runs only tick_stack, leaving native broker,
+collector configuration, proxy, packages and unrelated workloads unchanged.
+The full site.yml remains the fresh-host/full-adoption playbook.
+
 No production replacement is authorized by this repository. The task requires
 explicit approval before overwriting existing configuration or persistent state.
 
