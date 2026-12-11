@@ -3,6 +3,8 @@ topic read #
 topic write sensors/hydrom/Hydrom_2d699e/#
 user telegraf
 topic read #
+user fridge-monitor
+topic read #
 user fridge-sensor
 topic read #
 topic write fridge-sensor/#

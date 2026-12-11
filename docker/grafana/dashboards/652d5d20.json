@@ -320,7 +320,7 @@
                         "editorMode": "code",
                         "format": "table",
                         "rawQuery": true,
-                        "rawSql": "SELECT\n  time,\n  value AS \"Grad P\"\nFROM fermentation\nWHERE\n  metric = 'tilt_P'\n  And batch = '$Batch'\n  AND $__timeFilter(time)\nORDER BY time",
+                        "rawSql": "SELECT\n  time,\n  value AS \"Grad P\"\nFROM fermentation\nWHERE\n  metric = 'tilt_P'\n  And batch = '$Batch'\n  AND $__timeFilter(time)\n  AND value < 25 AND value > 0\nORDER BY time",
                         "sql": {
                           "columns": [
                             {

@@ -181,7 +181,10 @@ def main():
         saved_dashboards[name] = json.loads(value)
     database.close()
     for name, doc in saved_dashboards.items():
-        current = json.loads((ROOT/f'docker/grafana/dashboards/{name}.json').read_text())
+        export = ROOT/f'docker/grafana/dashboards/{name}.json'
+        if not export.is_file():
+            raise RuntimeError('Missing dashboard export; review before provisioning: '+name)
+        current = json.loads(export.read_text())
         if current['spec'] != doc['spec']:
             raise RuntimeError('Dashboard drift since export; review before applying provisioning: '+name)
     configuration = configparser.ConfigParser(interpolation=None, strict=False)

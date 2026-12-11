@@ -34,7 +34,7 @@ for batch in ['null', '2026_10_ipa', 'quote"and\\slash']:
         subprocess.run(['python3', str(ROOT / 'roles/telegraf/files/validate-telegraf.py'), target.name], check=True)
 
 dashboards = list((ROOT / 'docker/grafana/dashboards').glob('*.json'))
-assert len(dashboards) == 2, 'Expected both observed Grafana dashboard exports'
+assert {p.stem for p in dashboards} == {'adpnqvv', '652d5d20', 'adtls6d'}, 'Expected all three observed dashboard exports'
 has_batch = False
 for path in dashboards:
     doc = json.loads(path.read_text())

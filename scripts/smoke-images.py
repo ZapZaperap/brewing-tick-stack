@@ -88,14 +88,14 @@ sleep 3
 if grep -E 'logger=provisioning[^ ]* .*level=error' /tmp/startup.log; then
   tail -n 60 /tmp/startup.log; exit 1
 fi
-for uid in adpnqvv 652d5d20; do
+for uid in adpnqvv 652d5d20 adtls6d; do
   wget --server-response -O /tmp/dashboard.json \\
     "http://admin:admin@127.0.0.1:3000/apis/dashboard.grafana.app/v2/namespaces/default/dashboards/$uid"
   printf 'DASHBOARD_RESULT_BEGIN\\n'
   cat /tmp/dashboard.json
   printf '\\nDASHBOARD_RESULT_END\\n'
 done
-echo 'Grafana pinned image starts as UID 103, provisions both dashboards and serves health.'
+echo 'Grafana pinned image starts as UID 103, provisions all three dashboards and serves health.'
 ''']
 if args.service in {'grafana', 'all'}:
     run_isolated(grafana, timeout=110)
