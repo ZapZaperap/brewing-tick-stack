@@ -1,6 +1,7 @@
 # Application-only production cutover
 
-PREPARED FOR REVIEW. This runbook is not authorization to stop services, copy
+Completed and accepted on December 11, 2026; see [the execution record](cutover-record.md).
+This retained procedure is not authorization to stop services, copy
 production state, disable native units or deploy. Obtain explicit approval for
 the maintenance window first. Run phases interactively on the Pi, in order,
 and stop on unexpected results. No Pi reboot is included.

@@ -1,5 +1,5 @@
 ---
-# Explicit operator gates. No playbook has been applied to the source Pi.
+# Explicit operator gates. Each future deployment requires fresh authorization.
 deployment_approved: false
 migration_approved: false
 application_state_ready: false

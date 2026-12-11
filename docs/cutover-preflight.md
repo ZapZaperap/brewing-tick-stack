@@ -1,7 +1,8 @@
 # Production cutover preparation
 
-Status: prepared for cutover review, not deployment authorization. The native
-backup was separately approved and completed; production migration has not run.
+Historical preparation record. The separately approved production cutover has
+completed; see [the execution record](cutover-record.md). This document is not
+authorization for another deployment.
 Use [the application-only runbook](cutover-runbook.md) for the proposed window.
 It leaves native broker/collector/proxy configuration and packages unchanged.
 

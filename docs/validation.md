@@ -1,6 +1,7 @@
 # Validation record
 
-No Ansible deployment or state migration has been run against production.
+The approved production application cutover completed on December 11, 2026.
+See [the execution record](cutover-record.md) for acceptance and remaining follow-up.
 The separate, explicitly approved native InfluxDB recovery is documented in
 [the recovery record](influxdb-recovery.md).
 
@@ -133,8 +134,8 @@ Fresh native checkpoint and cutover preparation (December 11):
 - Application-only cutover entry point passed syntax/lint. Shared preflight
   tasks were compared as parsed YAML to the previous site.yml and are identical;
   full-site role order is unchanged. The new entry point selects only tick_stack
-  and adds existing-Docker/stopped-collector requirements. It has not been applied
-  to production and does not add a new application runtime configuration.
+  and adds existing-Docker/stopped-collector requirements. It subsequently ran successfully during the approved production
+  cutover and does not add a new application runtime configuration.
 - Five fixtures passed for fixed-window acceptance, loss/empty-sample refusal,
   timestamp validation and fractional-second windows. Native read-only acceptance
   queries succeeded. The exact proposed procedure is in cutover-runbook.md.
